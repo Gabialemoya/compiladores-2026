@@ -42,4 +42,3 @@ Controles, en este orden:
 3. Simplificar el resultado por el máximo común divisor.
 4. Si el resultado no entra en 32 bits, dividir numerador y denominador por dos
    hasta que entre e informar la advertencia A1.
-5. Almacenar el denominador positivo, con el signo en el numerador.
