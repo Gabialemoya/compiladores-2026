@@ -24,69 +24,148 @@ Por ejemplo, para `c = a + b * d;`, primero se representa la multiplicación por
 
 Los índices concretos dependen de los tercetos que ya se hayan agregado al programa, incluido el salto inicial.
 
-## Qué acción genera cada parte del programa
+## Qué hace cada acción
 
-### Al comenzar el programa y reconocer funciones
+Las acciones se ejecutan cuando el parser termina de reconocer una regla. En las
+estructuras de control hay además acciones intermedias, que se ejecutan a mitad de
+la regla.
 
-Al comienzo se agrega un salto para que la ejecución entre por `main`, aunque haya definiciones de funciones antes. Cuando el parser reconoce el encabezado de una función, se registra dónde empieza su código y cuál es su parámetro. Al reconocer el encabezado de `main`, se completa el destino del salto inicial.
+### Al empezar a leer el programa
 
-Si una llamada aparece antes de que el parser haya reconocido la definición de esa función, se guardan sus referencias y se completan cuando se encuentra el encabezado de la función.
+Se agrega un salto incondicional con el destino sin completar y se guarda su
+número. Es el terceto cero.
 
-### Al reconocer expresiones, variables y asignaciones
+### Al reconocer el encabezado de una función
 
-Cuando el parser reconoce una operación aritmética completa, agrega un terceto para esa operación. Las operaciones se agregan respetando la precedencia y los paréntesis de la gramática. El resultado de cada operación se identifica por la posición de su terceto.
+1. Se marca el parámetro como declarado.
+2. La función pasa a ser la función actual.
+3. Se crea en la tabla de símbolos la celda del valor de retorno.
+4. Se anota que el código de la función empieza en el terceto que viene.
+5. Si hay llamadas pendientes a esta función, se completan: se les indica el
+   parámetro, el terceto de entrada y la celda de retorno.
 
-Al reconocer un identificador o una constante como parte de una expresión, se toma su referencia de la tabla de símbolos; esa referencia por sí sola no genera un terceto. Al reconocer una declaración `var`, se marca la variable como declarada, pero tampoco se agrega un terceto.
+### Al reconocer el encabezado de main
 
-Después de reconocer el lado derecho de una asignación, se agrega un terceto que indica que su valor debe copiarse a la variable del lado izquierdo.
+`main` pasa a ser la función actual y se completa el destino del salto inicial con
+el número del terceto que viene.
 
-### Al reconocer condiciones y saltos
+### Al reconocer una declaración
 
-Cuando se completa una comparación, se agrega un terceto que compara sus dos expresiones. El resultado es `-1` si la condición se cumple y `0` si no se cumple. A continuación se agrega un salto condicional, cuyo destino puede quedar pendiente hasta que se conozca el lugar al que debe llevar.
+Si la variable ya estaba declarada, se informa E7. Si no, se la marca como
+declarada. No se agrega terceto.
 
-Para las condiciones unidas con `and` y `or`, se agregan saltos en el momento de pasar de la condición izquierda a la derecha. Esto permite continuar por la rama correcta sin evaluar condiciones que ya no hacen falta.
+### Al reconocer un identificador o una constante dentro de una expresión
 
-En un `if`, después de reconocer la condición y antes del bloque, se preparan los destinos de sus saltos. Si hay `else`, al terminar el primer bloque se agrega un salto para evitar que la ejecución entre también en el `else`. Los destinos pendientes se completan cuando el parser reconoce el comienzo o el final de cada bloque.
+Si es un identificador y no está declarado, se informa E6. Se devuelve la
+referencia a su entrada en la tabla de símbolos. No se agrega terceto.
 
-En `loop ... until`, antes del cuerpo se guarda la posición de su primer terceto. Después de reconocer la condición final, se completan los saltos: si la condición todavía no se cumple, la ejecución vuelve al comienzo del cuerpo; si se cumple, continúa después del ciclo.
+Una expresión entre paréntesis devuelve lo mismo que la expresión interior y
+tampoco agrega terceto.
 
-### Al reconocer salidas y funciones
+### Al reconocer una suma, resta, multiplicación o división
 
-Al completar `write(expresión)` se agrega un terceto de salida para el valor. Al completar `write("texto")` se agrega otro tipo de terceto para el texto.
+1. Se agrega un terceto con el operador y las referencias a los dos operandos,
+   indicando que el resultado es racional.
+2. Se devuelve una referencia al número de ese terceto.
 
-Al reconocer una llamada, primero se copia el argumento al espacio del parámetro, luego se agrega el terceto de llamada y, al volver, se copia el valor devuelto a un espacio temporal. Si se reconoce `return expresión`, se copia la expresión al espacio de retorno de la función y se agrega el terceto de retorno.
+### Al reconocer una asignación
 
-## Acciones dentro de las reglas
+1. Se verifica que la variable del lado izquierdo esté declarada.
+2. Se agrega un terceto de asignación, con la variable como destino y el resultado
+   de la expresión como origen.
 
-Las acciones se escriben en las reglas de la gramática. Normalmente se ubican al final de la regla, cuando ya se reconocieron todos los elementos necesarios para agregar el terceto. En las estructuras de control también hay acciones entre partes de una regla: se usan cuando es necesario preparar o completar un salto antes de seguir con el bloque o la condición siguiente.
+### Al reconocer una llamada a función
 
-```text
-expresion : expresion OP_SUMA termino
-            { agregar el terceto de suma }
+1. Se crea un temporal nuevo en la tabla de símbolos.
+2. Si el nombre llamado coincide con la función actual, se informa E9.
+3. Se agrega un terceto que copia el argumento al parámetro de la función.
+4. Se agrega el terceto de llamada, apuntando al primer terceto de la función.
+5. Se agrega un terceto que copia la celda de retorno al temporal.
+6. Se devuelve el temporal.
 
-asignacion : ID OP_ASIG expresion PUNTO_Y_COMA
-             { agregar el terceto de asignación }
+Si la función todavía no fue definida, los tres tercetos se agregan con los datos
+faltantes sin completar y la llamada se anota como pendiente.
 
-condicion : expresion op_comparacion expresion
-            { agregar la comparación y su salto condicional }
+### Al reconocer un return
 
-seleccion : IF PAR_ABRE condiciones PAR_CIERRA
-            { preparar los saltos de la condición }
-            bloque
-          | IF PAR_ABRE condiciones PAR_CIERRA
-            { preparar los saltos de la condición }
-            bloque ELSE
-            { dirigir el caso falso al bloque ELSE }
-            bloque
-            { completar el salto al final }
+1. Se agrega un terceto que copia la expresión a la celda de retorno de la función
+   actual.
+2. Se agrega el terceto de retorno, sin operandos.
 
-iteracion : LOOP
-            { guardar el comienzo del cuerpo }
-            bloque UNTIL PAR_ABRE condiciones PAR_CIERRA
-            { completar los saltos para repetir o salir }
-```
+### Al reconocer un write
 
-Los textos entre llaves describen la acción que debe realizarse; no son código C. La gramática completa se mantiene en la spec de diseño.
+Con una expresión, se agrega un terceto de salida con su resultado. Con un texto
+entre comillas, se agrega un terceto de salida de cadena con la referencia a la
+cadena.
+
+### Al reconocer una comparación
+
+1. Se agrega un terceto con el operador de comparación y las dos expresiones. El
+   resultado es un entero: −1 si la comparación se cumple, 0 si no.
+2. Se agrega un salto por falso que mira ese resultado, con el destino sin
+   completar.
+3. Se devuelve la condición con ese salto anotado en su lista de saltos por falso.
+
+Toda condición lleva dos listas de saltos sin completar: los que se toman cuando
+resulta falsa y los que se toman cuando resulta verdadera.
+
+### Al unir dos condiciones con and
+
+Entre las dos condiciones:
+
+1. Se completan los saltos por verdadero de la izquierda con el número del terceto
+   que viene.
+2. Se vacía esa lista.
+
+Al terminar la condición derecha se combinan las dos: se juntan los saltos por
+falso de ambas y se conservan como saltos por verdadero solo los de la derecha.
+
+### Al unir dos condiciones con or
+
+Entre las dos condiciones:
+
+1. Se agrega un salto incondicional con el destino sin completar y se lo anota en
+   la lista de saltos por verdadero de la izquierda.
+2. Se completan los saltos por falso de la izquierda con el número del terceto que
+   viene.
+3. Se vacía la lista de saltos por falso.
+
+Al terminar la condición derecha se combinan las dos: se juntan los saltos por
+verdadero de ambas y se conservan como saltos por falso solo los de la derecha.
+
+### Al cerrar el paréntesis de la condición de un if
+
+1. Se completan los saltos por verdadero con el número del terceto que viene.
+2. Se vacía esa lista.
+3. Se guarda la condición en una pila, con una marca que indica que no hay else.
+
+### Al reconocer el else
+
+1. Se agrega un salto incondicional con el destino sin completar.
+2. Se completan los saltos por falso con el número del terceto que viene.
+3. Se vacía esa lista y se guarda el número del salto agregado.
+
+### Al terminar el if
+
+Se saca la condición de la pila:
+
+- Si hubo else, se completa el salto guardado con el número del terceto que viene.
+- Si no hubo else, se completan los saltos por falso con ese mismo número.
+
+### Al reconocer la palabra loop
+
+Acción intermedia, antes del cuerpo: se guarda en una pila el número del terceto
+que viene.
+
+### Al terminar un loop until
+
+1. Se completan los saltos por verdadero de la condición con el número del terceto
+   que viene.
+2. Se completan los saltos por falso con el número guardado al reconocer el loop.
+
+### Al terminar de reconocer el programa
+
+Se invoca una sola vez al generador de assembler.
 
 ## Controles semánticos
 

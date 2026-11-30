@@ -4,7 +4,7 @@ main() {
     var r;
     a = 3/4;
     b = 1/2;
-    if ((a > b) and (a <> 1/1)) {
+    if ((a < b) and (a == 1/1)) {
         r = 1/1;
     } else {
         r = 0/1;

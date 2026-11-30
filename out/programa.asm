@@ -1,25 +1,16 @@
 section .data
-cuadrado: dd 0
+a: dd 0
 dd 1
-x: dd 0
+b: dd 0
 dd 1
-ret_cuadrado: dd 0
-dd 1
-r: dd 0
-dd 1
-cte_3_2: dd 3
-dd 2
-tmp0: dd 0
+c: dd 0
 dd 1
 cte_2_3: dd 2
 dd 3
-tmp1: dd 0
-dd 1
-cte_1_9: dd 1
-dd 9
-ter1: dd 0
-dd 1
-ter12: dd 0
+cte_3_4: dd 3
+dd 4
+str5: db "Resultado", 0
+ter3: dd 0
 dd 1
 sa_lo: dd 0
 sa_hi: dd 0
@@ -92,83 +83,47 @@ extern _exit
 _main:
 ; 0 BI
 t0:
-    jmp t4
-; 1 MUL
+    jmp t1
+; 1 ASIG
 t1:
-    push 2
-    push ter1
-    push x
-    push x
-    call mul_rac
-    add esp, 16
+    mov eax, [cte_2_3]
+    mov [a], eax
+    mov eax, [cte_2_3+4]
+    mov [a+4], eax
 ; 2 ASIG
 t2:
-    mov eax, [ter1]
-    mov [ret_cuadrado], eax
-    mov eax, [ter1+4]
-    mov [ret_cuadrado+4], eax
-; 3 RET
+    mov eax, [cte_3_4]
+    mov [b], eax
+    mov eax, [cte_3_4+4]
+    mov [b+4], eax
+; 3 MUL
 t3:
-    ret
+    push 7
+    push ter3
+    push b
+    push a
+    call mul_rac
+    add esp, 16
 ; 4 ASIG
 t4:
-    mov eax, [cte_3_2]
-    mov [x], eax
-    mov eax, [cte_3_2+4]
-    mov [x+4], eax
-; 5 CALL
+    mov eax, [ter3]
+    mov [c], eax
+    mov eax, [ter3+4]
+    mov [c+4], eax
+; 5 WRITE_STR
 t5:
-    call t1
-; 6 ASIG
+    push str5
+    push fmt_str
+    call _printf
+    add esp, 8
+; 6 WRITE
 t6:
-    mov eax, [ret_cuadrado]
-    mov [tmp0], eax
-    mov eax, [ret_cuadrado+4]
-    mov [tmp0+4], eax
-; 7 ASIG
+    push dword [c+4]
+    push dword [c]
+    push fmt_rac
+    call _printf
+    add esp, 12
 t7:
-    mov eax, [tmp0]
-    mov [r], eax
-    mov eax, [tmp0+4]
-    mov [r+4], eax
-; 8 WRITE
-t8:
-    push dword [r+4]
-    push dword [r]
-    push fmt_rac
-    call _printf
-    add esp, 12
-; 9 ASIG
-t9:
-    mov eax, [cte_2_3]
-    mov [x], eax
-    mov eax, [cte_2_3+4]
-    mov [x+4], eax
-; 10 CALL
-t10:
-    call t1
-; 11 ASIG
-t11:
-    mov eax, [ret_cuadrado]
-    mov [tmp1], eax
-    mov eax, [ret_cuadrado+4]
-    mov [tmp1+4], eax
-; 12 SUMA
-t12:
-    push 9
-    push ter12
-    push cte_1_9
-    push tmp1
-    call suma_rac
-    add esp, 16
-; 13 WRITE
-t13:
-    push dword [ter12+4]
-    push dword [ter12]
-    push fmt_rac
-    call _printf
-    add esp, 12
-t14:
     xor eax, eax
     ret
 

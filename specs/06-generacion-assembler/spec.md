@@ -25,3 +25,21 @@ El generador recorre el código intermedio y traduce sus elementos a assembler s
 - **Saltos:** cambian la ejecución al terceto indicado. Los saltos condicionales lo hacen según el resultado de una comparación.
 - **Salida:** muestran el valor racional o el texto que indica el terceto.
 - **Funciones:** copian el argumento al parámetro, transfieren la ejecución a la función y, al retornar, permiten continuar desde la llamada.
+
+## Representación y control de rango
+
+Un racional se almacena como dos enteros de 32 bits con signo: numerador y
+denominador, en posiciones contiguas.
+
+Toda la aritmética se realiza en 64 bits. Los operandos se cargan desde memoria,
+se opera con el doble de ancho y el resultado se verifica antes de almacenarlo.
+
+Controles, en este orden:
+
+1. Antes de multiplicar, simplificar cruzado por el máximo común divisor.
+2. Al sumar los dos productos de 64 bits, verificar el acarreo. Si desborda,
+   dividir por dos ambos términos y el denominador, y reintentar.
+3. Simplificar el resultado por el máximo común divisor.
+4. Si el resultado no entra en 32 bits, dividir numerador y denominador por dos
+   hasta que entre e informar la advertencia A1.
+5. Almacenar el denominador positivo, con el signo en el numerador.
